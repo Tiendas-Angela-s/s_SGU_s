@@ -137,4 +137,5 @@ Registra la URL real del repositorio, tag y digest devuelto tras el push. No con
 
 Node 24.22.1 y PostgreSQL 17.11 ejecutados localmente en el entorno de preparación: 22 comprobaciones unitarias/HTTP + 12 de integración aprobadas. Se comprobaron endpoints, migración, concurrencia y persistencia tras reiniciar procesos. **Docker no está instalado en ese entorno: el build, Compose, volumen Docker y LAN deben verificarse en tu Windows.** No se pudo ejecutar el navegador para tomar capturas; se incluye una lista precisa de las capturas pendientes. No publicado en registry. Los scripts PowerShell están preparados, pero no se ejecutaron en Windows durante esta entrega.
 
-Semana 16: Verificación del pipeline CI mediante GitHub Actions.
+Semana 16: Verificación del pipeline CI mediante GitHub Actions. 
+Pull Request
