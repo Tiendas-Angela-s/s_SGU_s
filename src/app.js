@@ -20,6 +20,21 @@ import { reportsRouter } from "./reports.js";
 // Crear la instancia principal de Express.
 export const app = express();
 
+// Asignar un identificador seguro antes de procesar cualquier petición.
+app.use((req, res, next) => {
+  const incomingId = req.header("x-request-id");
+
+req.requestId =
+  incomingId &&
+  incomingId.length <= 100 &&
+  /^[a-zA-Z0-9_-]+$/.test(incomingId)
+    ? incomingId
+    : randomUUID(); 
+
+  res.setHeader("x-request-id", req.requestId);
+  next();
+});
+
 // Habilitar lectura de cuerpos JSON con un límite pequeño.
 app.use(express.json({ limit: "32kb" }));
 
@@ -31,14 +46,7 @@ const currentDirectory = path.dirname(currentFile);
 app.use(express.static(path.resolve(currentDirectory, "../public")));
 
 // Asignar o aceptar un identificador de correlación por petición.
-app.use((req, res, next) => {
-  // Reutilizar el identificador recibido o generar uno nuevo.
-  req.requestId = req.header("x-request-id") || randomUUID();
-  // Devolver el identificador para correlación desde el cliente.
-  res.setHeader("x-request-id", req.requestId);
-  // Continuar con el siguiente middleware o ruta.
-  next();
-});
+
 
 // Exponer un endpoint de liveness que confirma que el proceso está activo.
 app.get("/health/live", (req, res) => {
@@ -47,15 +55,27 @@ app.get("/health/live", (req, res) => {
 });
 
 // Exponer un endpoint de readiness que comprueba la base de datos.
-app.get("/health/ready", async (req, res, next) => {
+app.get("/health/ready", async (req, res) => {
   try {
-    // Comprobar que PostgreSQL responde.
     await checkDatabase();
-    // Informar que el servicio puede recibir tráfico.
-    res.status(200).json({ status: "ready", requestId: req.requestId });
+
+    res.status(200).json({
+      status: "ready",
+      requestId: req.requestId
+    });
   } catch (error) {
-    // Delegar el fallo al middleware centralizado.
-    next(error);
+    log("WARN", "readiness_check_failed", {
+      request_id: req.requestId,
+      error_code: "NOT_READY"
+    });
+
+    res.status(503).json({
+      error: {
+        code: "NOT_READY",
+        message: "La base de datos o el esquema no están disponibles."
+      },
+      requestId: req.requestId
+    });
   }
 });
 
@@ -194,15 +214,32 @@ app.use((req, res) => {
 
 // Centralizar la traducción de errores a respuestas HTTP seguras.
 app.use((error, req, res, next) => {
-  // Obtener el contrato público del error.
-  const safe = publicError(error);
-  // Registrar el error técnico en stdout con identificador de correlación.
+  // Identificar errores producidos por el lector JSON de Express.
+  let safe;
+
+  if (error.type === "entity.parse.failed") {
+    safe = {
+      status: 400,
+      code: "INVALID_JSON",
+      message: "El cuerpo de la solicitud contiene JSON inválido."
+    };
+  } else if (error.type === "entity.too.large") {
+    safe = {
+      status: 413,
+      code: "PAYLOAD_TOO_LARGE",
+      message: "El cuerpo de la solicitud supera el tamaño permitido."
+    };
+  } else {
+    safe = publicError(error);
+  }
+
+  // Registrar únicamente información controlada, sin mensajes internos.
   log("ERROR", "request_failed", {
     request_id: req.requestId,
-    error_code: safe.code,
-    internal_message: error.message
+    error_code: safe.code
   });
-  // Enviar únicamente el mensaje público y el código controlado.
+
+  // Devolver una respuesta segura al cliente.
   res.status(safe.status).json({
     error: {
       code: safe.code,
