@@ -1,0 +1,41 @@
+
+name: SGU CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar-sgu:
+    name: validar-sgu
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Validar contrato OpenAPI
+        run: npx --yes @redocly/cli lint docs/openapi.yaml
+
+      - name: Ejecutar pruebas
+        run: npm test
+
+      - name: Construir imagen Docker
+        run: docker build -t sgu-api:ci .

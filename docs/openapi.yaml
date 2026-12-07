@@ -11,6 +11,7 @@ info:
 servers:
   - url: http://localhost:8080
     description: Entorno local con Docker Compose
+security: []
 tags:
   - name: Salud
     description: Estado de ejecución y disponibilidad del servicio.

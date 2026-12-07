@@ -14,7 +14,9 @@
     "test:integration": "node --test integration/*.test.js"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "express": "5.1.0",
+    "pdfkit": "^0.21.0",
     "pg": "8.16.3"
   }
 }
